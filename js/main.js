@@ -345,7 +345,15 @@ window.RelayGame = window.RelayGame || {};
     const willOpen = typeof forceOpen === "boolean" ? forceOpen : menuModal.classList.contains("hidden");
     menuModal.classList.toggle("hidden", !willOpen);
     game.paused = willOpen;
-    if (willOpen) G.resetInputs();
+    if (willOpen) {
+      G.resetInputs();
+      if (btnGoStageSelect) {
+        const unlocked = !!game.freeSelectUnlocked;
+        btnGoStageSelect.disabled = !unlocked;
+        btnGoStageSelect.style.opacity = unlocked ? "1" : "0.45";
+        btnGoStageSelect.textContent = unlocked ? "回到選關畫面" : "🔒 自由選棒（四棒通關解鎖）";
+      }
+    }
   }
 
   btnMenu.addEventListener("click", () => {
@@ -427,6 +435,7 @@ window.RelayGame = window.RelayGame || {};
   }
 
   btnGoStageSelect.addEventListener("click", () => {
+    if (!game.freeSelectUnlocked) return;
     G.Audio.play("confirm");
     stopBossMovie(true);
     game.state = "STAGE_SELECT";

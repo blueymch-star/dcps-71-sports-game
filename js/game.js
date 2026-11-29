@@ -17,6 +17,15 @@ window.RelayGame = window.RelayGame || {};
 
       this.state = "TITLE"; // TITLE | STAGE_SELECT | DIALOGUE | PLAYING | BOSS_FIGHT | BATON_QTE | VICTORY | GAME_OVER
       this.mode = "relay"; // "relay" (4 legs chained) | "single" (stage select)
+      this.difficulty = "normal"; // "normal" | "hard"
+      this.freeSelectUnlocked = false;
+      try {
+        this.freeSelectUnlocked = localStorage.getItem("dcps71_relay_cleared") === "1";
+      } catch (_) {}
+      this.clearedOnHard = false;
+      this.titleNotice = null;
+      this.deepPits = [];
+      this.movingPlatforms = [];
       this.selectedStageIdx = 0;
       this.currentStageIdx = 0;
 
@@ -63,6 +72,14 @@ window.RelayGame = window.RelayGame || {};
       this.hitboxes = [];
       this.paused = false;
       this._lastBadgeIdx = -1;
+    }
+
+    getDiff() {
+      return (G.DIFFICULTY && G.DIFFICULTY[this.difficulty]) || G.DIFFICULTY.normal;
+    }
+
+    addScore(pts) {
+      this.score += Math.round(pts * this.getDiff().scoreMult);
     }
 
     start() {
@@ -196,10 +213,28 @@ window.RelayGame = window.RelayGame || {};
       this.player.vy = 0;
       this.refreshBadge(stageIdx);
 
+      const diff = this.getDiff();
+      if (diff.enableHardTerrain) {
+        this.deepPits = (stage.hardPits || []).map((p) => ({ x: p.x, w: p.w }));
+        this.movingPlatforms = (stage.hardMovingPlatforms || []).map((p) => ({
+          ...p,
+          baseX: p.x,
+          baseY: p.y,
+          dx: 0,
+          dy: 0
+        }));
+      } else {
+        this.deepPits = [];
+        this.movingPlatforms = [];
+      }
+
+      const inDeepPit = (x) =>
+        this.deepPits.some((pit) => x >= pit.x - 24 && x <= pit.x + pit.w + 24);
+
       this.enemies = stage.enemies.map((e, i) => new Enemy(e, i));
-      this.traps = stage.traps.map((t) => new Trap(t));
+      this.traps = stage.traps.filter((t) => t.type === "wind" || !inDeepPit(t.x)).map((t) => new Trap(t));
       this.pickups = stage.pickups.map((p) => new Pickup(p));
-      this.captives = (stage.captives || []).map((c) => new Captive(c));
+      this.captives = (stage.captives || []).filter((c) => !inDeepPit(c.x)).map((c) => new Captive(c));
     }
 
     spawnBoss() {
@@ -209,7 +244,7 @@ window.RelayGame = window.RelayGame || {};
       const minX = stage.length - G.CONST.W + 140;
       const maxX = stage.length + 140;
       this.bossLock = { minX, maxX };
-      this.boss = new Boss(stage, maxX);
+      this.boss = new Boss(stage, maxX, this.getDiff());
       this.bossWarningTimer = 1.6;
       this.crowdMood = "panic";
       this.crowdMoodTimer = 4.0;
@@ -252,17 +287,25 @@ window.RelayGame = window.RelayGame || {};
       if (typeof G.resetInputs === "function") G.resetInputs();
       this.player.vx = 0;
       if (this.currentStageIdx >= G.STAGES.length - 1) {
-        // Leg 4 finished -> Victory!
+        // Leg 4 finished -> Victory! Unlock Free Stage Select when completing relay mode
+        if (this.mode === "relay") {
+          this.freeSelectUnlocked = true;
+          try {
+            localStorage.setItem("dcps71_relay_cleared", "1");
+          } catch (_) {}
+        }
+        this.clearedOnHard = this.difficulty === "hard";
         this.state = "VICTORY";
         G.Audio.play("perfect");
         G.Audio.setBgm("victory");
         return;
       }
+      const diff = this.getDiff();
       this.state = "BATON_QTE";
       this.qte = {
         cursor: 0.05,
         dir: 1,
-        speed: 1.55,
+        speed: diff.qteSpeed,
         resolved: false,
         resultText: "",
         timer: 0
@@ -274,11 +317,12 @@ window.RelayGame = window.RelayGame || {};
       this.qte.resolved = true;
       this.qte.timer = 1.5;
 
+      const diff = this.getDiff();
       const d = Math.abs(this.qte.cursor - 0.5);
-      if (d <= 0.11) {
+      if (d <= diff.qtePerfect) {
         this.qte.resultText = "PERFECT 完美交棒！加速無敵！";
         this.passRatings.push("PERFECT");
-        this.score += 600;
+        this.addScore(600);
         this.player.invulnTimer = 3.2;
         this.player.spikesTimer = 3.5;
         this.player.superCharge = Math.min(G.CONST.MAX_SUPER, this.player.superCharge + 50);
@@ -286,10 +330,10 @@ window.RelayGame = window.RelayGame || {};
         this.crowdMoodTimer = 3.0;
         this.showTip("batonPerfect");
         G.Audio.play("perfect");
-      } else if (d <= 0.24) {
+      } else if (d <= diff.qteGood) {
         this.qte.resultText = "GOOD 順利交棒！";
         this.passRatings.push("GOOD");
-        this.score += 300;
+        this.addScore(300);
         this.player.hp = Math.min(G.CONST.MAX_HP, this.player.hp + 3);
         G.Audio.play("pickup");
       } else {
@@ -348,12 +392,21 @@ window.RelayGame = window.RelayGame || {};
         return;
       }
 
+      if (this.titleNotice) {
+        this.titleNotice.timer -= dt;
+        if (this.titleNotice.timer <= 0) this.titleNotice = null;
+      }
+
       if (this.state === "TITLE") {
         if (G.Assets && !G.Assets.ready) return;
+        if (input.navLeft || input.navRight) {
+          this.difficulty = this.difficulty === "normal" ? "hard" : "normal";
+          G.Audio.play("confirm");
+        }
         if (input.shootPressed || input.jumpPressed) {
           G.Audio.unlock();
           G.Audio.play("confirm");
-          this.state = "STAGE_SELECT";
+          this.startRelayRun(0, "relay");
         }
         return;
       }
@@ -447,7 +500,7 @@ window.RelayGame = window.RelayGame || {};
           if (this.state === "GAME_OVER") {
             this.enterStageDialogue(this.currentStageIdx, true);
           } else {
-            this.state = "STAGE_SELECT";
+            this.state = this.freeSelectUnlocked ? "STAGE_SELECT" : "TITLE";
             G.Audio.setBgm("none");
           }
         }
@@ -458,6 +511,22 @@ window.RelayGame = window.RelayGame || {};
       // Time ticks 3x faster during Dropped Baton Crisis!
       this.totalRelayTime += dt * (this.droppedBaton && this.droppedBaton.active ? 3.0 : 1.0);
       const stage = G.STAGES[this.currentStageIdx];
+
+      // Update Hard-Mode moving platforms before Player physics so rider carry stays synced
+      this.movingPlatforms.forEach((p) => {
+        const oldX = p.x;
+        const oldY = p.y;
+        const offset = Math.sin(this.time * p.speed + (p.phase || 0)) * p.range;
+        if (p.moveAxis === "y") {
+          p.y = p.baseY + offset;
+          p.x = p.baseX;
+        } else {
+          p.x = p.baseX + offset;
+          p.y = p.baseY;
+        }
+        p.dx = p.x - oldX;
+        p.dy = p.y - oldY;
+      });
 
       this.player.update(dt, input, stage, this);
       this.traps.forEach((tr) => tr.update(dt, this.player, this));
@@ -537,7 +606,7 @@ window.RelayGame = window.RelayGame || {};
         } else {
           // Enemy projectile vs player
           if (Math.abs(pr.x - this.player.x) < 22 && Math.abs(pr.y - (this.player.y - 42)) < 42) {
-            this.player.takeDamage(1, this, "中招了！");
+            this.player.takeDamage(this.getDiff().enemyDamage, this, "中招了！");
             this.projectiles.splice(i, 1);
           }
         }
@@ -638,7 +707,10 @@ window.RelayGame = window.RelayGame || {};
       }
 
       // World Scene
-      G.Background.draw(ctx, stage, this.camX, this.time, this.bossLock, this.crowdMood);
+      G.Background.draw(ctx, stage, this.camX, this.time, this.bossLock, this.crowdMood, {
+        movingPlatforms: this.movingPlatforms,
+        deepPits: this.deepPits
+      });
       this.traps.forEach((tr) => tr.draw(ctx, this.camX, this.time));
       G.Sprites.drawExchangeZone(
         ctx,
@@ -778,13 +850,67 @@ window.RelayGame = window.RelayGame || {};
         }
       }
 
+      // Difficulty selector pills above main buttons
+      const diffY = hasTitleImg ? 356 : 326;
+      const baseX = hasTitleImg ? 42 : W * 0.5 - 230;
+      const normalBtn = { x: baseX, y: diffY, w: 146, h: 40 };
+      const hardBtn = { x: baseX + 162, y: diffY, w: 146, h: 40 };
+      const isHard = this.difficulty === "hard";
+
+      this.drawArcadeButton(
+        ctx,
+        normalBtn,
+        isHard ? "普通模式" : "✓ 普通模式",
+        isHard ? "#1e293b" : "#0284c7",
+        isHard ? "#94a3b8" : "#e0f2fe"
+      );
+      this.drawArcadeButton(
+        ctx,
+        hardBtn,
+        isHard ? "✓ 困難模式" : "困難模式",
+        isHard ? "#b91c1c" : "#1e293b",
+        isHard ? "#fef08a" : "#fca5a5"
+      );
+
+      this.hitboxes.push({
+        ...normalBtn,
+        onClick: () => {
+          G.Audio.play("confirm");
+          this.difficulty = "normal";
+        }
+      });
+      this.hitboxes.push({
+        ...hardBtn,
+        onClick: () => {
+          G.Audio.play("confirm");
+          this.difficulty = "hard";
+        }
+      });
+
+      ctx.save();
+      ctx.textAlign = "left";
+      ctx.font = "bold 12px 'Cubic11', 'Noto Sans TC', sans-serif";
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(10, 14, 32, 0.9)";
+      const diffNote = isHard ? "🔥 困難：活動平台＋即死大水坑＋強化魔王＋1.5×分數" : "🏃 普通：標準跑道體驗（通關四棒解鎖自由選棒）";
+      ctx.strokeText(diffNote, baseX, diffY + 55);
+      ctx.fillStyle = isHard ? "#fde047" : "#bae6fd";
+      ctx.fillText(diffNote, baseX, diffY + 55);
+      ctx.restore();
+
       // Two clickable start buttons
-      const btnY = hasTitleImg ? 420 : 386;
-      const btn1 = { x: hasTitleImg ? 42 : W * 0.5 - 230, y: btnY, w: 210, h: 52 };
-      const btn2 = { x: hasTitleImg ? 272 : W * 0.5 + 20, y: btnY, w: 210, h: 52 };
+      const btnY = hasTitleImg ? 426 : 396;
+      const btn1 = { x: baseX, y: btnY, w: 210, h: 52 };
+      const btn2 = { x: baseX + 226, y: btnY, w: 230, h: 52 };
 
       this.drawArcadeButton(ctx, btn1, "四棒接力闖關", "#16a34a", "#bbf7d0");
-      this.drawArcadeButton(ctx, btn2, "自由選棒挑戰", "#1d4ed8", "#bae6fd");
+      this.drawArcadeButton(
+        ctx,
+        btn2,
+        this.freeSelectUnlocked ? "自由選棒挑戰" : "🔒 自由選棒（通關解鎖）",
+        this.freeSelectUnlocked ? "#1d4ed8" : "#334155",
+        this.freeSelectUnlocked ? "#bae6fd" : "#94a3b8"
+      );
 
       this.hitboxes.push({
         ...btn1,
@@ -796,18 +922,43 @@ window.RelayGame = window.RelayGame || {};
       this.hitboxes.push({
         ...btn2,
         onClick: () => {
-          G.Audio.play("confirm");
-          this.state = "STAGE_SELECT";
+          if (this.freeSelectUnlocked) {
+            G.Audio.play("confirm");
+            this.state = "STAGE_SELECT";
+          } else {
+            G.Audio.play("hurt");
+            this.titleNotice = {
+              text: "🔒 須先打通「四棒接力闖關」1～4 棒，才會解鎖自由選棒！",
+              timer: 2.6
+            };
+          }
         }
       });
+
+      if (this.titleNotice) {
+        ctx.save();
+        ctx.fillStyle = "rgba(127, 29, 29, 0.94)";
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(W * 0.5 - 260, 22, 520, 42, 8);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#fef08a";
+        ctx.font = "bold 15px 'Cubic11', 'Noto Sans TC', sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(this.titleNotice.text, W * 0.5, 43);
+        ctx.restore();
+      }
 
       ctx.save();
       ctx.textAlign = hasTitleImg ? "left" : "center";
       ctx.font = "bold 14px 'Cubic11', 'Noto Sans TC', sans-serif";
       ctx.lineWidth = 4;
       ctx.strokeStyle = "rgba(10, 14, 32, 0.9)";
-      const hint = "點擊按鈕，或按右側綠色「射 / 確定」進入遊戲";
-      const hy = hasTitleImg ? 498 : 472;
+      const hint = "點擊按鈕，或按右側綠色「射 / 確定」開始四棒接力";
+      const hy = hasTitleImg ? 502 : 476;
       ctx.strokeText(hint, tx, hy);
       ctx.fillStyle = "#f8fafc";
       ctx.fillText(hint, tx, hy);
@@ -1059,7 +1210,8 @@ window.RelayGame = window.RelayGame || {};
       ctx.textAlign = "right";
       ctx.lineWidth = 3;
       ctx.strokeStyle = "rgba(15, 23, 42, 0.88)";
-      const progText = `第${this.currentStageIdx + 1}/4棒 進度 ${Math.round(prog * 100)}%`;
+      const diffTag = this.difficulty === "hard" ? "[困難 HARD] " : "";
+      const progText = `${diffTag}第${this.currentStageIdx + 1}/4棒 進度 ${Math.round(prog * 100)}%`;
       const statText = `時間 ${this.totalRelayTime.toFixed(1)}s ｜ 分數 ${this.score}`;
       ctx.strokeText(progText, W - 26, 62);
       ctx.fillStyle = "#ffffff";
@@ -1318,7 +1470,7 @@ window.RelayGame = window.RelayGame || {};
       const rank = this.score >= 5500 ? "S 級・校慶金牌王者" : this.score >= 3800 ? "A 級・飛毛腿菁英" : "B 級・熱血完賽獎";
       ctx.fillStyle = "#38bdf8";
       ctx.font = "bold 26px 'Cubic11', 'Noto Sans TC', sans-serif";
-      ctx.fillText(rank, W * 0.5, 174);
+      ctx.fillText(this.clearedOnHard ? `🏆 困難模式制霸！${rank}` : rank, W * 0.5, 174);
 
       ctx.fillStyle = "#f8fafc";
       ctx.font = "20px 'Cubic11', 'Noto Sans TC', sans-serif";
@@ -1329,13 +1481,19 @@ window.RelayGame = window.RelayGame || {};
         G.Sprites.drawRunner(ctx, i, W * 0.5 - 135 + i * 90, 380, 1, "run", this.time + i * 0.3, {});
       }
 
-      const btn = { x: W * 0.5 - 130, y: 422, w: 260, h: 56 };
-      this.drawArcadeButton(ctx, btn, "再跑一次 / 選關", "#16a34a", "#bbf7d0");
+      const btn = { x: W * 0.5 - 140, y: 422, w: 280, h: 56 };
+      this.drawArcadeButton(
+        ctx,
+        btn,
+        this.freeSelectUnlocked ? "自由選棒挑戰" : "回到標題畫面",
+        "#16a34a",
+        "#bbf7d0"
+      );
       this.hitboxes.push({
         ...btn,
         onClick: () => {
           G.Audio.play("confirm");
-          this.state = "STAGE_SELECT";
+          this.state = this.freeSelectUnlocked ? "STAGE_SELECT" : "TITLE";
           G.Audio.setBgm("none");
         }
       });
@@ -1359,7 +1517,7 @@ window.RelayGame = window.RelayGame || {};
       const btn1 = { x: W * 0.5 - 220, y: 310, w: 200, h: 56 };
       const btn2 = { x: W * 0.5 + 20, y: 310, w: 200, h: 56 };
       this.drawArcadeButton(ctx, btn1, "從本棒重試", "#16a34a", "#bbf7d0");
-      this.drawArcadeButton(ctx, btn2, "回到選關", "#1d4ed8", "#bae6fd");
+      this.drawArcadeButton(ctx, btn2, this.freeSelectUnlocked ? "回到選關" : "回到標題", "#1d4ed8", "#bae6fd");
 
       this.hitboxes.push({
         ...btn1,
@@ -1372,7 +1530,7 @@ window.RelayGame = window.RelayGame || {};
         ...btn2,
         onClick: () => {
           G.Audio.play("confirm");
-          this.state = "STAGE_SELECT";
+          this.state = this.freeSelectUnlocked ? "STAGE_SELECT" : "TITLE";
         }
       });
       ctx.restore();

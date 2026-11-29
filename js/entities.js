@@ -114,8 +114,9 @@ window.RelayGame = window.RelayGame || {};
       if (this.kind === "hotSausage" && this.y >= G.CONST.GROUND_Y - 10) {
         this.life = 0;
         if (game && game.pickups) {
+          const maxDrop = game.getDiff ? game.getDiff().boss4MaxDrop : 6;
           const activeSausages = game.pickups.filter((pk) => pk.active && pk.type === "food_sausage").length;
-          if (activeSausages < 6) {
+          if (activeSausages < maxDrop) {
             game.pickups.push(new Pickup({ type: "food_sausage", x: this.x, y: G.CONST.GROUND_Y - 16 }));
           }
         }
@@ -157,6 +158,7 @@ window.RelayGame = window.RelayGame || {};
       this.fatTimer = 0;
       this.crouching = false;
       this.stunTimer = 0;
+      this.standingPlatform = null;
 
       this.powerWeapon = null;
       this.powerAmmo = 0;
@@ -174,6 +176,7 @@ window.RelayGame = window.RelayGame || {};
       this.fatTimer = 0;
       this.crouching = false;
       this.stunTimer = 0;
+      this.standingPlatform = null;
       if (!keepStats) {
         this.hp = G.CONST.MAX_HP;
         this.superCharge = 25;
@@ -208,7 +211,8 @@ window.RelayGame = window.RelayGame || {};
         if (this.afterimages[i].life <= 0) this.afterimages.splice(i, 1);
       }
 
-      const windForce = this.dashTimer > 0 || this.superTimer > 0 ? 0 : (stage.wind || 0);
+      const diff = game.getDiff ? game.getDiff() : G.DIFFICULTY.normal;
+      const windForce = this.dashTimer > 0 || this.superTimer > 0 ? 0 : (stage.wind || 0) * diff.windMult;
       const isFat = this.fatTimer > 0;
       const speedMult =
         this.runner.speedMult *
@@ -280,6 +284,12 @@ window.RelayGame = window.RelayGame || {};
         this.activateSuper(game);
       }
 
+      // Carry player with moving platform when standing on one
+      if (this.standingPlatform && this.onGround) {
+        this.x += this.standingPlatform.dx || 0;
+        this.y += this.standingPlatform.dy || 0;
+      }
+
       // Physics integration
       const prevY = this.y;
       this.x += this.vx * dt;
@@ -289,28 +299,51 @@ window.RelayGame = window.RelayGame || {};
       }
 
       this.onGround = false;
-      // Platform landing
+      this.standingPlatform = null;
+      // Platform landing (static + Hard-mode moving platforms)
+      const allPlatforms = stage.platforms.concat(game.movingPlatforms || []);
       if (this.vy >= 0 && !input.downHeld) {
-        for (let i = 0; i < stage.platforms.length; i++) {
-          const p = stage.platforms[i];
+        for (let i = 0; i < allPlatforms.length; i++) {
+          const p = allPlatforms[i];
           if (this.x >= p.x - 12 && this.x <= p.x + p.w + 12) {
-            if (prevY <= p.y + 8 && this.y >= p.y) {
+            if (prevY <= p.y + 10 && this.y >= p.y) {
               this.y = p.y;
               this.vy = 0;
               this.onGround = true;
               this.jumpsLeft = 2;
+              this.standingPlatform = p;
               break;
             }
           }
         }
       }
 
-      // Main track floor
-      if (this.y >= G.CONST.GROUND_Y) {
-        this.y = G.CONST.GROUND_Y;
-        this.vy = 0;
-        this.onGround = true;
-        this.jumpsLeft = 2;
+      // Main track floor vs Hard-mode giant instant-death water pits
+      const pits = game.deepPits || [];
+      let overPit = false;
+      for (let i = 0; i < pits.length; i++) {
+        const pit = pits[i];
+        if (this.x > pit.x + 18 && this.x < pit.x + pit.w - 18) {
+          overPit = true;
+          break;
+        }
+      }
+
+      if (!overPit) {
+        if (this.y >= G.CONST.GROUND_Y) {
+          this.y = G.CONST.GROUND_Y;
+          this.vy = 0;
+          this.onGround = true;
+          this.jumpsLeft = 2;
+        }
+      } else if (!this.onGround && this.y > G.CONST.GROUND_Y + 46) {
+        // Fell deep into giant water pit -> instant death!
+        this.hp = 0;
+        game.spawnSparks(this.x, G.CONST.GROUND_Y + 6, "#38bdf8", 24);
+        G.Audio.play("slip");
+        game.addBubble(this, "🌊 噗通！掉進大水坑啦！", 2.0);
+        game.triggerGameOver();
+        return;
       }
 
       // Horizontal bounds
@@ -622,7 +655,7 @@ window.RelayGame = window.RelayGame || {};
     takeDamage(dmg, game, reasonText, launchBack) {
       if (this.invulnTimer > 0) return false;
       this.hp = Math.max(0, this.hp - dmg);
-      this.invulnTimer = G.CONST.INVULN_TIME;
+      this.invulnTimer = game.getDiff ? game.getDiff().invulnTime : G.CONST.INVULN_TIME;
       game.screenShake = 0.28;
       game.crowdMood = "panic";
       game.crowdMoodTimer = 2.4;
@@ -701,34 +734,37 @@ window.RelayGame = window.RelayGame || {};
 
       if (Math.abs(dist) > 850) return;
 
+      const diff = game.getDiff ? game.getDiff() : G.DIFFICULTY.normal;
       if (this.type === "rhino") {
         this.facing = dist < 0 ? -1 : 1;
-        const speed = Math.abs(dist) < 340 ? 185 : 85;
+        const speed = (Math.abs(dist) < 340 ? 185 : 85) * diff.enemySpeedMult;
         this.x += this.facing * speed * dt;
       } else if (this.type === "dog") {
         this.facing = dist < 0 ? -1 : 1;
-        this.x += this.facing * 145 * dt;
+        this.x += this.facing * 145 * diff.enemySpeedMult * dt;
       } else if (this.type === "phone") {
-        this.x -= 48 * dt;
+        this.x -= 48 * diff.enemySpeedMult * dt;
       } else if (this.type === "balloon") {
         // Stone-throwing gremlin on track
         this.facing = dist < 0 ? -1 : 1;
-        this.x += this.facing * 26 * dt;
+        this.x += this.facing * 26 * diff.enemySpeedMult * dt;
         this.shootTimer -= dt;
         if (this.shootTimer <= 0 && Math.abs(dist) < 480) {
-          this.shootTimer = 2.2;
-          game.projectiles.push(
-            new Projectile({
-              x: this.x + this.facing * 18,
-              y: this.y - 44,
-              vx: this.facing * 240,
-              vy: -320,
-              gravity: 780,
-              fromPlayer: false,
-              color: "#94a3b8",
-              life: 2.2
-            })
-          );
+          this.shootTimer = diff.stoneCooldown;
+          for (let s = 0; s < diff.stoneCount; s++) {
+            game.projectiles.push(
+              new Projectile({
+                x: this.x + this.facing * 18,
+                y: this.y - 44,
+                vx: this.facing * (240 + s * 75),
+                vy: -320 - s * 45,
+                gravity: 780,
+                fromPlayer: false,
+                color: "#94a3b8",
+                life: 2.2
+              })
+            );
+          }
         }
       }
 
@@ -736,16 +772,17 @@ window.RelayGame = window.RelayGame || {};
       const hitW = this.type === "rhino" ? 34 : 26;
       const hitH = 64;
       if (Math.abs(player.x - this.x) < hitW && Math.abs((player.y - 36) - (this.y - hitH * 0.5)) < hitH * 0.6) {
+        const contactDmg = diff.enemyDamage;
         if (this.type === "rhino") {
-          player.takeDamage(2, game, "被犀牛撞飛！", true);
+          player.takeDamage(Math.max(2, contactDmg), game, "被犀牛撞飛！", true);
         } else if (this.type === "dog") {
-          player.takeDamage(1, game, "哇！校狗跑進跑道了！");
+          player.takeDamage(contactDmg, game, "哇！校狗跑進跑道了！");
           game.showTip("dog");
         } else if (this.type === "phone") {
-          player.takeDamage(1, game, "看路啊同學！");
+          player.takeDamage(contactDmg, game, "看路啊同學！");
           game.showTip("phone");
         } else {
-          player.takeDamage(1, game, "被亂丟石頭怪砸到了！", true);
+          player.takeDamage(contactDmg, game, "被亂丟石頭怪砸到了！", true);
         }
       }
     }
@@ -757,9 +794,9 @@ window.RelayGame = window.RelayGame || {};
       G.Audio.play("hit");
       game.spawnSparks(this.x, this.y - 36, "#fde047", 5);
 
-      if (this.hp <= 0) {
-        game.player.superCharge = Math.min(G.CONST.MAX_SUPER, game.player.superCharge + 14);
-        game.score += 150;
+        if (this.hp <= 0) {
+          game.player.superCharge = Math.min(G.CONST.MAX_SUPER, game.player.superCharge + 14);
+          if (game.addScore) game.addScore(150); else game.score += 150;
         if (this.type === "dog") {
           this.calmed = true;
           G.Audio.play("calm");
@@ -867,6 +904,7 @@ window.RelayGame = window.RelayGame || {};
         G.Audio.play("pickup");
         game.spawnSparks(this.x, this.y, "#fde047", 10);
 
+        const diff = game.getDiff ? game.getDiff() : G.DIFFICULTY.normal;
         if (this.type.startsWith("weapon_")) {
           const code = this.type.split("_")[1];
           const w = G.WEAPONS[code] || G.WEAPONS.W;
@@ -875,7 +913,7 @@ window.RelayGame = window.RelayGame || {};
           game.addBubble(player, `裝備「${w.label}」！`, 1.8);
           game.showTip("powerup");
         } else if (this.type === "drink" || this.type === "iced_supau") {
-          player.hp = Math.min(G.CONST.MAX_HP, player.hp + (this.type === "iced_supau" ? 6 : 4));
+          player.hp = Math.min(G.CONST.MAX_HP, player.hp + (this.type === "iced_supau" ? diff.supauHeal : diff.drinkHeal));
           player.drinkAuraTimer = 4.2;
           game.crowdMood = "cheer";
           game.crowdMoodTimer = 2.6;
@@ -886,12 +924,12 @@ window.RelayGame = window.RelayGame || {};
           player.superCharge = Math.min(G.CONST.MAX_SUPER, player.superCharge + 55);
           player.invulnTimer = Math.max(player.invulnTimer, 3.0);
           player.spikesTimer = Math.max(player.spikesTimer, 5.0);
-          game.score += 500;
+          if (game.addScore) game.addScore(500); else game.score += 500;
           game.addBubble(player, "黃金接力棒！無敵加速＋絕招暴漲！", 2.0);
         } else if (this.type.startsWith("food_")) {
           player.hp = Math.min(G.CONST.MAX_HP, player.hp + 1);
           player.fullness++;
-          if (player.fullness >= 3) {
+          if (player.fullness >= diff.fatThreshold) {
             player.fatTimer = 10.0;
             player.fullness = 0;
             game.crowdMood = "panic";
@@ -900,7 +938,7 @@ window.RelayGame = window.RelayGame || {};
             game.showTip("fatMode");
           } else {
             const label = this.type === "food_sausage" ? "大腸包小腸" : this.type === "food_boba" ? "珍奶" : "香雞排";
-            game.addBubble(player, `好香的${label}！（飽足 ${player.fullness}/3）`, 1.5);
+            game.addBubble(player, `好香的${label}！（飽足 ${player.fullness}/${diff.fatThreshold}）`, 1.5);
           }
         } else if (this.type === "jelly") {
           player.superCharge = Math.min(G.CONST.MAX_SUPER, player.superCharge + 45);
@@ -921,11 +959,12 @@ window.RelayGame = window.RelayGame || {};
   }
 
   class Boss {
-    constructor(stage, lockMaxX) {
+    constructor(stage, lockMaxX, diff) {
+      const d = diff || G.DIFFICULTY.normal;
       this.spriteKey = stage.bossKey;
       this.name = stage.bossName;
-      this.maxHp = stage.bossHp;
-      this.hp = stage.bossHp;
+      this.maxHp = Math.round(stage.bossHp * d.bossHpMult);
+      this.hp = this.maxHp;
       this.defeatQuote = stage.bossDefeatQuote;
 
       this.x = lockMaxX - 160;
@@ -960,13 +999,14 @@ window.RelayGame = window.RelayGame || {};
 
       const minX = game.bossLock.minX + 90;
       const maxX = game.bossLock.maxX - 90;
+      const diff = game.getDiff ? game.getDiff() : G.DIFFICULTY.normal;
 
       // Boss 4 rapid sausage burst tick
       if (this.burstRemaining > 0) {
         this.burstCooldown -= dt;
         if (this.burstCooldown <= 0) {
           this.burstRemaining--;
-          this.burstCooldown = 0.14;
+          this.burstCooldown = diff.boss4Cooldown;
           game.projectiles.push(
             new Projectile({
               x: this.x + this.facing * 40,
@@ -996,8 +1036,8 @@ window.RelayGame = window.RelayGame || {};
               this.chargeDir = this.facing;
             } else {
               this.state = "telegraph";
-              this.flashTelegraphTimer = 1.05;
-              this.timer = 1.05;
+              this.flashTelegraphTimer = diff.boss1Telegraph;
+              this.timer = diff.boss1Telegraph;
               game.addBubble(this, "📸 超頻閃光燈聚光！快蹲下或背對！", 1.1);
             }
           } else if (Math.random() < 0.45 && this.spriteKey !== "boss_3") {
@@ -1023,19 +1063,19 @@ window.RelayGame = window.RelayGame || {};
             game.addBubble(player, "😎 成功躲過超頻閃光燈！", 1.4);
           } else {
             player.stunTimer = 1.6;
-            player.takeDamage(1, game, "😵 被超頻閃光燈閃暈啦！");
+            player.takeDamage(diff.enemyDamage, game, "😵 被超頻閃光燈閃暈啦！");
           }
         }
       } else if (this.state === "charge") {
-        this.x += this.chargeDir * 350 * dt;
+        this.x += this.chargeDir * (this.spriteKey === "boss_1" ? diff.boss1ChargeSpeed : 350) * dt;
         if (this.x < minX || this.x > maxX || this.timer <= 0) {
           this.state = "idle";
-          this.timer = 1.3;
+          this.timer = 1.3 * diff.bossCooldownMult;
         }
       } else if (this.state === "attack") {
         if (this.timer <= 0) {
           this.state = "idle";
-          this.timer = 1.25;
+          this.timer = 1.25 * diff.bossCooldownMult;
         }
       }
 
@@ -1043,7 +1083,7 @@ window.RelayGame = window.RelayGame || {};
 
       // Contact hurt
       if (Math.abs(player.x - this.x) < 58 && Math.abs((player.y - 42) - (this.y - 78)) < 76) {
-        player.takeDamage(2, game, "被大魔王震飛啦！", true);
+        player.takeDamage(Math.max(2, diff.enemyDamage), game, "被大魔王震飛啦！", true);
       }
     }
 
@@ -1051,43 +1091,49 @@ window.RelayGame = window.RelayGame || {};
       const dx = player.x - this.x;
       const dy = (player.y - 45) - (this.y - 75);
       const len = Math.max(1, Math.hypot(dx, dy));
+      const diff = game.getDiff ? game.getDiff() : G.DIFFICULTY.normal;
 
       if (this.spriteKey === "boss_2") {
-        // Boba Pearl 5-way scatter barrage
+        // Boba Pearl scatter barrage (5 Normal, 7 Hard)
         const baseAng = Math.atan2(dy, dx);
-        [-0.36, -0.18, 0, 0.18, 0.36].forEach((ang) => {
-          const speed = 310;
+        const count = diff.boss2Pearls;
+        const spread = count >= 7 ? 0.96 : 0.72;
+        for (let bi = 0; bi < count; bi++) {
+          const offset = -spread * 0.5 + (count > 1 ? (spread * bi) / (count - 1) : 0);
+          const speed = diff.boss2Speed;
           game.projectiles.push(
             new Projectile({
               x: this.x + this.facing * 40,
               y: this.y - 80,
-              vx: Math.cos(baseAng + ang) * speed,
-              vy: Math.sin(baseAng + ang) * speed,
+              vx: Math.cos(baseAng + offset) * speed,
+              vy: Math.sin(baseAng + offset) * speed,
               fromPlayer: false,
               kind: "bobaPearl",
               life: 2.8
             })
           );
-        });
+        }
       } else if (this.spriteKey === "boss_3") {
-        // Headwind Typhoon debris volley: cones, tent tarps, branches
+        // Headwind Typhoon debris volley (3 Normal, 5 Hard)
         const kinds = ["debrisCone", "debrisTarp", "debrisBranch"];
-        [-105, 0, 105].forEach((vy, ki) => {
+        const count = diff.boss3Debris;
+        const vys = count >= 5 ? [-150, -75, 0, 75, 150] : [-105, 0, 105];
+        vys.forEach((vy, ki) => {
           game.projectiles.push(
             new Projectile({
               x: this.x + this.facing * 42,
               y: this.y - 74,
-              vx: this.facing * 290,
+              vx: this.facing * diff.boss3Speed,
               vy,
               fromPlayer: false,
-              kind: kinds[ki],
+              kind: kinds[ki % kinds.length],
               life: 2.8
             })
           );
         });
       } else if (this.spriteKey === "boss_4") {
-        // Food Cart Vendor Uncle rapid-fire hot sausage machine-gun burst
-        this.burstRemaining = 4;
+        // Food Cart Vendor Uncle rapid-fire hot sausage burst (4 Normal, 7 Hard)
+        this.burstRemaining = diff.boss4Burst;
         this.burstCooldown = 0;
       } else {
         // Fallback aimed shot
@@ -1116,7 +1162,7 @@ window.RelayGame = window.RelayGame || {};
       if (this.hp <= 0) {
         this.state = "defeated";
         this.defeatTimer = 2.4;
-        game.score += 1000;
+        if (game.addScore) game.addScore(1000); else game.score += 1000;
         game.screenShake = 0.4;
         G.Audio.play("perfect");
         if (G.VFX) {

@@ -20,6 +20,67 @@ window.RelayGame = window.RelayGame || {};
     MAX_SUPER: 100
   };
 
+  G.DIFFICULTY = {
+    normal: {
+      label: "普通",
+      hp: 10,
+      invulnTime: 1.05,
+      enemyDamage: 1,
+      enemySpeedMult: 1,
+      stoneCooldown: 2.2,
+      stoneCount: 1,
+      windMult: 1,
+      drinkHeal: 4,
+      supauHeal: 6,
+      fatThreshold: 3,
+      bossHpMult: 1,
+      bossCooldownMult: 1,
+      boss1Telegraph: 1.05,
+      boss1ChargeSpeed: 350,
+      boss2Pearls: 5,
+      boss2Speed: 310,
+      boss3Debris: 3,
+      boss3Speed: 290,
+      boss4Burst: 4,
+      boss4Cooldown: 0.14,
+      boss4MaxDrop: 6,
+      qteSpeed: 1.55,
+      qtePerfect: 0.11,
+      qteGood: 0.24,
+      scoreMult: 1,
+      enableHardTerrain: false
+    },
+    hard: {
+      label: "困難",
+      hp: 10,
+      invulnTime: 0.75,
+      enemyDamage: 2,
+      enemySpeedMult: 1.25,
+      stoneCooldown: 1.4,
+      stoneCount: 2,
+      windMult: 1.35,
+      drinkHeal: 2,
+      supauHeal: 3,
+      fatThreshold: 2,
+      bossHpMult: 1.4,
+      bossCooldownMult: 0.7,
+      boss1Telegraph: 0.7,
+      boss1ChargeSpeed: 440,
+      boss2Pearls: 7,
+      boss2Speed: 360,
+      boss3Debris: 5,
+      boss3Speed: 330,
+      boss4Burst: 7,
+      boss4Cooldown: 0.11,
+      boss4MaxDrop: 9,
+      qteSpeed: 2.2,
+      qtePerfect: 0.08,
+      qteGood: 0.18,
+      scoreMult: 1.5,
+      enableHardTerrain: true
+    }
+  };
+
   // Pre-wired AI-generated pixel-art assets in assets/ (easily replaceable with custom PNG/GIFs)
   G.CUSTOM_SPRITES = {
     title_bg: "assets/title_bg.png",
@@ -288,6 +349,13 @@ window.RelayGame = window.RelayGame || {};
         { x: 2050, y: 325, w: 170 },
         { x: 2740, y: 340, w: 160 }
       ],
+      hardPits: [
+        { x: 1080, w: 170 },
+        { x: 1900, w: 360 }
+      ],
+      hardMovingPlatforms: [
+        { x: 2020, y: 360, w: 120, moveAxis: "x", range: 110, speed: 1.9, phase: 0 }
+      ],
       traps: [
         { type: "puddle", x: 460 },
         { type: "cone", x: 760 },
@@ -351,6 +419,15 @@ window.RelayGame = window.RelayGame || {};
         { x: 1840, y: 335, w: 190 },
         { x: 2560, y: 315, w: 170 },
         { x: 3180, y: 340, w: 150 }
+      ],
+      hardPits: [
+        { x: 1140, w: 380 },
+        { x: 2340, w: 420 }
+      ],
+      hardMovingPlatforms: [
+        { x: 1270, y: 355, w: 116, moveAxis: "x", range: 120, speed: 2.1, phase: 0 },
+        { x: 2420, y: 345, w: 108, moveAxis: "y", range: 52, speed: 2.2, phase: 0.8 },
+        { x: 2595, y: 340, w: 108, moveAxis: "x", range: 65, speed: 2.0, phase: 2.1 }
       ],
       traps: [
         { type: "puddle", x: 420 },
@@ -418,6 +495,13 @@ window.RelayGame = window.RelayGame || {};
         { x: 3040, y: 335, w: 170 },
         { x: 3560, y: 335, w: 150 }
       ],
+      hardPits: [
+        { x: 1280, w: 180 },
+        { x: 2220, w: 400 }
+      ],
+      hardMovingPlatforms: [
+        { x: 2360, y: 350, w: 114, moveAxis: "x", range: 125, speed: 2.2, phase: 0.5 }
+      ],
       traps: [
         { type: "hurdle", x: 440 },
         { type: "wind", x: 720, w: 260 },
@@ -484,6 +568,15 @@ window.RelayGame = window.RelayGame || {};
         { x: 2240, y: 305, w: 180 },
         { x: 2860, y: 330, w: 170 },
         { x: 3480, y: 320, w: 170 }
+      ],
+      hardPits: [
+        { x: 1240, w: 390 },
+        { x: 2520, w: 440 }
+      ],
+      hardMovingPlatforms: [
+        { x: 1380, y: 355, w: 112, moveAxis: "x", range: 120, speed: 2.3, phase: 0 },
+        { x: 2620, y: 350, w: 104, moveAxis: "x", range: 65, speed: 2.1, phase: 1.0 },
+        { x: 2800, y: 335, w: 104, moveAxis: "y", range: 55, speed: 2.2, phase: 2.2 }
       ],
       traps: [
         { type: "hurdle", x: 450 },
