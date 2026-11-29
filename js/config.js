@@ -165,7 +165,7 @@ window.RelayGame = window.RelayGame || {};
     {
       id: 0,
       leg: 1,
-      name: "第一棒・阿翔",
+      name: "第一棒・迅雷阿翔",
       role: "起跑快腿",
       spriteKey: "runner_1",
       portraitKey: "p1_portrait",
@@ -181,7 +181,7 @@ window.RelayGame = window.RelayGame || {};
     {
       id: 1,
       leg: 2,
-      name: "第二棒・小綠",
+      name: "第二棒・敏捷小美",
       role: "環保閃避手",
       spriteKey: "runner_2",
       portraitKey: "p2_portrait",
@@ -197,7 +197,7 @@ window.RelayGame = window.RelayGame || {};
     {
       id: 2,
       leg: 3,
-      name: "第三棒・大力",
+      name: "第三棒・旋風小豪",
       role: "彎道強攻手",
       spriteKey: "runner_3",
       portraitKey: "p3_portrait",
@@ -213,7 +213,7 @@ window.RelayGame = window.RelayGame || {};
     {
       id: 3,
       leg: 4,
-      name: "第四棒・大庄健將",
+      name: "第四棒・疾速小傑",
       role: "壓軸衝刺王",
       spriteKey: "runner_4",
       portraitKey: "p4_portrait",
@@ -287,43 +287,43 @@ window.RelayGame = window.RelayGame || {};
         text: "各位選手注意！大庄國小 71 週年校慶大隊接力馬上開始，第一棒準備！"
       },
       {
-        speaker: "第一棒・阿翔",
+        speaker: "第一棒・迅雷阿翔",
         portrait: "p1_portrait",
         text: "熱身完畢！不管是搶道怪還是跑道小石頭，都別想攔住我們班！"
       }
     ],
     1: [
       {
-        speaker: "第一棒・阿翔",
+        speaker: "第一棒・迅雷阿翔",
         portrait: "p1_portrait",
-        text: "棒子交給妳了，小綠！前面跑道好像有人亂丟飲料和積水！"
+        text: "棒子交給妳了，敏捷小美！前面跑道好像有人亂丟飲料和積水！"
       },
       {
-        speaker: "第二棒・小綠",
+        speaker: "第二棒・敏捷小美",
         portrait: "p2_portrait",
         text: "收到！我的環保水槍已經裝滿，邊衝邊把操場變乾淨！"
       }
     ],
     2: [
       {
-        speaker: "第二棒・小綠",
+        speaker: "第二棒・敏捷小美",
         portrait: "p2_portrait",
-        text: "呼～順利交棒！接下來是超強逆風的第三棒彎道，大力小心！"
+        text: "呼～順利交棒！接下來是超強逆風的第三棒彎道，旋風小豪小心！"
       },
       {
-        speaker: "第三棒・大力",
+        speaker: "第三棒・旋風小豪",
         portrait: "p3_portrait",
         text: "放心啦！看我用「衝刺」破風，再用躲避球把干擾通通彈開！"
       }
     ],
     3: [
       {
-        speaker: "第三棒・大力",
+        speaker: "第三棒・旋風小豪",
         portrait: "p3_portrait",
-        text: "最後一棒！大庄健將，全班的希望都在這支接力棒上了！"
+        text: "最後一棒！疾速小傑，全班的希望都在這支接力棒上了！"
       },
       {
-        speaker: "第四棒・大庄健將",
+        speaker: "第四棒・疾速小傑",
         portrait: "p4_portrait",
         text: "……（推了推護目鏡）交給我，一起衝破終點彩帶吧！"
       }
