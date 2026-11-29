@@ -284,38 +284,46 @@ window.RelayGame = window.RelayGame || {};
 
       // Layer 4b: Hard-Mode Hovering Moving Platforms
       const movingPlatforms = (extra && extra.movingPlatforms) || [];
+      const mpImg = G.Assets.images.moving_platform;
+      const mpReady = mpImg && mpImg.complete && mpImg.naturalWidth > 0;
       movingPlatforms.forEach((p) => {
         const sx = p.x - camX;
         if (sx + p.w < -30 || sx > W + 30) return;
         ctx.save();
-        // Glowing cyan air-thrusters beneath platform
-        const flicker = 0.65 + 0.35 * Math.sin(time * 20 + (p.phase || 0));
-        [sx + 18, sx + p.w - 18].forEach((tx) => {
-          ctx.fillStyle = `rgba(56, 189, 248, ${0.75 * flicker})`;
-          ctx.beginPath();
-          ctx.moveTo(tx - 10, p.y + 18);
-          ctx.lineTo(tx + 10, p.y + 18);
-          ctx.lineTo(tx, p.y + 32 + 6 * flicker);
-          ctx.closePath();
-          ctx.fill();
-        });
-        // Sports-day vault-box hover deck
-        ctx.fillStyle = "#d97706";
-        ctx.fillRect(sx, p.y, p.w, 18);
-        ctx.fillStyle = "#fde047";
-        ctx.fillRect(sx, p.y, p.w, 5);
-        ctx.fillStyle = "#ea580c";
-        for (let bx = sx + 8; bx < sx + p.w - 12; bx += 20) {
-          ctx.fillRect(bx, p.y + 7, 10, 7);
+        if (mpReady) {
+          const dw = p.w + 12;
+          const dh = dw * (mpImg.naturalHeight / mpImg.naturalWidth);
+          ctx.drawImage(mpImg, sx - 6, p.y - 6, dw, dh);
+        } else {
+          // Glowing cyan air-thrusters beneath platform
+          const flicker = 0.65 + 0.35 * Math.sin(time * 20 + (p.phase || 0));
+          [sx + 18, sx + p.w - 18].forEach((tx) => {
+            ctx.fillStyle = `rgba(56, 189, 248, ${0.75 * flicker})`;
+            ctx.beginPath();
+            ctx.moveTo(tx - 10, p.y + 18);
+            ctx.lineTo(tx + 10, p.y + 18);
+            ctx.lineTo(tx, p.y + 32 + 6 * flicker);
+            ctx.closePath();
+            ctx.fill();
+          });
+          // Sports-day vault-box hover deck
+          ctx.fillStyle = "#d97706";
+          ctx.fillRect(sx, p.y, p.w, 18);
+          ctx.fillStyle = "#fde047";
+          ctx.fillRect(sx, p.y, p.w, 5);
+          ctx.fillStyle = "#ea580c";
+          for (let bx = sx + 8; bx < sx + p.w - 12; bx += 20) {
+            ctx.fillRect(bx, p.y + 7, 10, 7);
+          }
+          ctx.strokeStyle = "#0f172a";
+          ctx.lineWidth = 2.5;
+          ctx.strokeRect(sx, p.y, p.w, 18);
+          // Direction arrow badge
+          ctx.fillStyle = "#0f172a";
+          ctx.font = "bold 11px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(p.moveAxis === "y" ? "↕" : "↔", sx + p.w * 0.5, p.y + 14);
         }
-        ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = 2.5;
-        ctx.strokeRect(sx, p.y, p.w, 18);
-        // Direction arrow badge
-        ctx.fillStyle = "#0f172a";
-        ctx.font = "bold 11px sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText(p.moveAxis === "y" ? "↕" : "↔", sx + p.w * 0.5, p.y + 14);
         ctx.restore();
       });
 
@@ -360,51 +368,63 @@ window.RelayGame = window.RelayGame || {};
 
       // Hard-Mode Giant Instant-Death Water Pits cutting through the track
       const deepPits = (extra && extra.deepPits) || [];
+      const pitImg = G.Assets.images.deep_pit;
+      const pitReady = pitImg && pitImg.complete && pitImg.naturalWidth > 0;
       deepPits.forEach((pit) => {
         const sx = pit.x - camX;
         if (sx + pit.w < -40 || sx > W + 40) return;
         const cutTop = gY - 34;
         const waterTop = gY - 10;
         ctx.save();
-        // Sunken dark trench cavity
-        const trenchGrad = ctx.createLinearGradient(0, cutTop, 0, H);
-        trenchGrad.addColorStop(0, "#0f172a");
-        trenchGrad.addColorStop(0.3, "#082f49");
-        trenchGrad.addColorStop(1, "#020617");
-        ctx.fillStyle = trenchGrad;
-        ctx.fillRect(sx, cutTop, pit.w, H - cutTop);
-
-        // Animated deep water fill
-        const waterGrad = ctx.createLinearGradient(0, waterTop, 0, H);
-        waterGrad.addColorStop(0, "#0284c7");
-        waterGrad.addColorStop(0.45, "#0369a1");
-        waterGrad.addColorStop(1, "#0c4a6e");
-        ctx.fillStyle = waterGrad;
-        ctx.fillRect(sx + 6, waterTop, pit.w - 12, H - waterTop);
-
-        // Oscillating foam wave crests on surface
-        ctx.fillStyle = "#bae6fd";
-        for (let wx = sx + 10; wx < sx + pit.w - 18; wx += 18) {
-          const wy = waterTop + Math.sin(time * 6 + wx * 0.08) * 3;
-          ctx.fillRect(wx, wy, 12, 4);
-        }
-        // Rising water bubbles inside pit
-        ctx.fillStyle = "rgba(186, 230, 253, 0.55)";
-        for (let bi = 0; bi < 6; bi++) {
-          const bx = sx + 20 + ((bi * 57) % Math.max(24, pit.w - 40));
-          const by = H - 10 - (((time * 42 + bi * 23) % Math.max(20, H - waterTop - 16)));
-          ctx.fillRect(bx, by, 5, 5);
-        }
-
-        // Yellow/Black hazard stripe curbs on both cut edges
-        [sx, sx + pit.w - 10].forEach((cx) => {
-          ctx.fillStyle = "#facc15";
-          ctx.fillRect(cx, cutTop, 10, H - cutTop);
-          ctx.fillStyle = "#0f172a";
-          for (let sy = cutTop + 4; sy < H; sy += 16) {
-            ctx.fillRect(cx, sy, 10, 7);
+        if (pitReady) {
+          ctx.drawImage(pitImg, sx - 18, cutTop, pit.w + 36, H - cutTop);
+          // Subtle animated foam sparkle overlay so water feels alive
+          ctx.fillStyle = "rgba(224, 242, 254, 0.72)";
+          for (let wx = sx + 14; wx < sx + pit.w - 18; wx += 26) {
+            const wy = waterTop + 4 + Math.sin(time * 6 + wx * 0.08) * 3;
+            ctx.fillRect(wx, wy, 10, 3);
           }
-        });
+        } else {
+          // Sunken dark trench cavity
+          const trenchGrad = ctx.createLinearGradient(0, cutTop, 0, H);
+          trenchGrad.addColorStop(0, "#0f172a");
+          trenchGrad.addColorStop(0.3, "#082f49");
+          trenchGrad.addColorStop(1, "#020617");
+          ctx.fillStyle = trenchGrad;
+          ctx.fillRect(sx, cutTop, pit.w, H - cutTop);
+
+          // Animated deep water fill
+          const waterGrad = ctx.createLinearGradient(0, waterTop, 0, H);
+          waterGrad.addColorStop(0, "#0284c7");
+          waterGrad.addColorStop(0.45, "#0369a1");
+          waterGrad.addColorStop(1, "#0c4a6e");
+          ctx.fillStyle = waterGrad;
+          ctx.fillRect(sx + 6, waterTop, pit.w - 12, H - waterTop);
+
+          // Oscillating foam wave crests on surface
+          ctx.fillStyle = "#bae6fd";
+          for (let wx = sx + 10; wx < sx + pit.w - 18; wx += 18) {
+            const wy = waterTop + Math.sin(time * 6 + wx * 0.08) * 3;
+            ctx.fillRect(wx, wy, 12, 4);
+          }
+          // Rising water bubbles inside pit
+          ctx.fillStyle = "rgba(186, 230, 253, 0.55)";
+          for (let bi = 0; bi < 6; bi++) {
+            const bx = sx + 20 + ((bi * 57) % Math.max(24, pit.w - 40));
+            const by = H - 10 - (((time * 42 + bi * 23) % Math.max(20, H - waterTop - 16)));
+            ctx.fillRect(bx, by, 5, 5);
+          }
+
+          // Yellow/Black hazard stripe curbs on both cut edges
+          [sx, sx + pit.w - 10].forEach((cx) => {
+            ctx.fillStyle = "#facc15";
+            ctx.fillRect(cx, cutTop, 10, H - cutTop);
+            ctx.fillStyle = "#0f172a";
+            for (let sy = cutTop + 4; sy < H; sy += 16) {
+              ctx.fillRect(cx, sy, 10, 7);
+            }
+          });
+        }
 
         // Left-edge pixel warning sign
         ctx.fillStyle = "#7f1d1d";

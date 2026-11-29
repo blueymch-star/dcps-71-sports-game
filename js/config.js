@@ -156,7 +156,9 @@ window.RelayGame = window.RelayGame || {};
     sheet_boss_4: "assets/sheet_boss_4.png",
     debris_cone: "assets/debris_cone.png",
     debris_tarp: "assets/debris_tarp.png",
-    debris_branch: "assets/debris_branch.png"
+    debris_branch: "assets/debris_branch.png",
+    moving_platform: "assets/moving_platform_sprite.png",
+    deep_pit: "assets/deep_pit_sprite.png"
   };
 
   G.RUNNERS = [
