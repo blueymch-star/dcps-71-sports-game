@@ -887,17 +887,6 @@ window.RelayGame = window.RelayGame || {};
         }
       });
 
-      ctx.save();
-      ctx.textAlign = "left";
-      ctx.font = "bold 12px 'Cubic11', 'Noto Sans TC', sans-serif";
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = "rgba(10, 14, 32, 0.9)";
-      const diffNote = isHard ? "🔥 困難：活動平台＋即死大水坑＋強化魔王＋1.5×分數" : "🏃 普通：標準跑道體驗（通關四棒解鎖自由選棒）";
-      ctx.strokeText(diffNote, baseX, diffY + 55);
-      ctx.fillStyle = isHard ? "#fde047" : "#bae6fd";
-      ctx.fillText(diffNote, baseX, diffY + 55);
-      ctx.restore();
-
       // Two clickable start buttons
       const btnY = hasTitleImg ? 426 : 396;
       const btn1 = { x: baseX, y: btnY, w: 210, h: 52 };
@@ -907,7 +896,7 @@ window.RelayGame = window.RelayGame || {};
       this.drawArcadeButton(
         ctx,
         btn2,
-        this.freeSelectUnlocked ? "自由選棒挑戰" : "🔒 自由選棒（通關解鎖）",
+        this.freeSelectUnlocked ? "自由選棒挑戰" : "🔒 自由選棒挑戰",
         this.freeSelectUnlocked ? "#1d4ed8" : "#334155",
         this.freeSelectUnlocked ? "#bae6fd" : "#94a3b8"
       );

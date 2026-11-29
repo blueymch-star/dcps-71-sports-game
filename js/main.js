@@ -351,7 +351,7 @@ window.RelayGame = window.RelayGame || {};
         const unlocked = !!game.freeSelectUnlocked;
         btnGoStageSelect.disabled = !unlocked;
         btnGoStageSelect.style.opacity = unlocked ? "1" : "0.45";
-        btnGoStageSelect.textContent = unlocked ? "回到選關畫面" : "🔒 自由選棒（四棒通關解鎖）";
+        btnGoStageSelect.textContent = unlocked ? "回到選關畫面" : "🔒 自由選棒挑戰";
       }
     }
   }
