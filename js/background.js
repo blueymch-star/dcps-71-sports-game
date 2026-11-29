@@ -282,51 +282,6 @@ window.RelayGame = window.RelayGame || {};
         ctx.restore();
       });
 
-      // Layer 4b: Hard-Mode Hovering Moving Platforms
-      const movingPlatforms = (extra && extra.movingPlatforms) || [];
-      const mpImg = G.Assets.images.moving_platform;
-      const mpReady = mpImg && mpImg.complete && mpImg.naturalWidth > 0;
-      movingPlatforms.forEach((p) => {
-        const sx = p.x - camX;
-        if (sx + p.w < -30 || sx > W + 30) return;
-        ctx.save();
-        if (mpReady) {
-          const dw = p.w + 12;
-          const dh = dw * (mpImg.naturalHeight / mpImg.naturalWidth);
-          ctx.drawImage(mpImg, sx - 6, p.y - 6, dw, dh);
-        } else {
-          // Glowing cyan air-thrusters beneath platform
-          const flicker = 0.65 + 0.35 * Math.sin(time * 20 + (p.phase || 0));
-          [sx + 18, sx + p.w - 18].forEach((tx) => {
-            ctx.fillStyle = `rgba(56, 189, 248, ${0.75 * flicker})`;
-            ctx.beginPath();
-            ctx.moveTo(tx - 10, p.y + 18);
-            ctx.lineTo(tx + 10, p.y + 18);
-            ctx.lineTo(tx, p.y + 32 + 6 * flicker);
-            ctx.closePath();
-            ctx.fill();
-          });
-          // Sports-day vault-box hover deck
-          ctx.fillStyle = "#d97706";
-          ctx.fillRect(sx, p.y, p.w, 18);
-          ctx.fillStyle = "#fde047";
-          ctx.fillRect(sx, p.y, p.w, 5);
-          ctx.fillStyle = "#ea580c";
-          for (let bx = sx + 8; bx < sx + p.w - 12; bx += 20) {
-            ctx.fillRect(bx, p.y + 7, 10, 7);
-          }
-          ctx.strokeStyle = "#0f172a";
-          ctx.lineWidth = 2.5;
-          ctx.strokeRect(sx, p.y, p.w, 18);
-          // Direction arrow badge
-          ctx.fillStyle = "#0f172a";
-          ctx.font = "bold 11px sans-serif";
-          ctx.textAlign = "center";
-          ctx.fillText(p.moveAxis === "y" ? "↕" : "↔", sx + p.w * 0.5, p.y + 14);
-        }
-        ctx.restore();
-      });
-
       // Foreground Violet Running Track & Brick Cross-Section
       const trackImg = G.Assets.images.ground_track;
       if (trackImg && trackImg.complete && trackImg.naturalWidth > 0) {
@@ -436,6 +391,48 @@ window.RelayGame = window.RelayGame || {};
         ctx.font = "bold 10px 'Cubic11', 'Noto Sans TC', sans-serif";
         ctx.textAlign = "center";
         ctx.fillText("⚠️ 深水坑", sx + 6, cutTop - 12);
+        ctx.restore();
+      });
+
+      // Hard-Mode Hovering Moving Platforms (drawn above track & deep pits so they never clip behind the curb)
+      const movingPlatforms = (extra && extra.movingPlatforms) || [];
+      const mpImg = G.Assets.images.moving_platform;
+      const mpReady = mpImg && mpImg.complete && mpImg.naturalWidth > 0;
+      movingPlatforms.forEach((p) => {
+        const sx = p.x - camX;
+        if (sx + p.w < -30 || sx > W + 30) return;
+        ctx.save();
+        if (mpReady) {
+          const dw = p.w + 12;
+          const dh = dw * (mpImg.naturalHeight / mpImg.naturalWidth);
+          ctx.drawImage(mpImg, sx - 6, p.y - 6, dw, dh);
+        } else {
+          const flicker = 0.65 + 0.35 * Math.sin(time * 20 + (p.phase || 0));
+          [sx + 18, sx + p.w - 18].forEach((tx) => {
+            ctx.fillStyle = `rgba(56, 189, 248, ${0.75 * flicker})`;
+            ctx.beginPath();
+            ctx.moveTo(tx - 10, p.y + 18);
+            ctx.lineTo(tx + 10, p.y + 18);
+            ctx.lineTo(tx, p.y + 32 + 6 * flicker);
+            ctx.closePath();
+            ctx.fill();
+          });
+          ctx.fillStyle = "#d97706";
+          ctx.fillRect(sx, p.y, p.w, 18);
+          ctx.fillStyle = "#fde047";
+          ctx.fillRect(sx, p.y, p.w, 5);
+          ctx.fillStyle = "#ea580c";
+          for (let bx = sx + 8; bx < sx + p.w - 12; bx += 20) {
+            ctx.fillRect(bx, p.y + 7, 10, 7);
+          }
+          ctx.strokeStyle = "#0f172a";
+          ctx.lineWidth = 2.5;
+          ctx.strokeRect(sx, p.y, p.w, 18);
+          ctx.fillStyle = "#0f172a";
+          ctx.font = "bold 11px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(p.moveAxis === "y" ? "↕" : "↔", sx + p.w * 0.5, p.y + 14);
+        }
         ctx.restore();
       });
 
