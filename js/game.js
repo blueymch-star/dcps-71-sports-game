@@ -231,7 +231,7 @@ window.RelayGame = window.RelayGame || {};
       const inDeepPit = (x) =>
         this.deepPits.some((pit) => x >= pit.x - 24 && x <= pit.x + pit.w + 24);
 
-      this.enemies = stage.enemies.map((e, i) => new Enemy(e, i));
+      this.enemies = stage.enemies.filter((e) => !inDeepPit(e.x)).map((e, i) => new Enemy(e, i));
       this.traps = stage.traps.filter((t) => t.type === "wind" || !inDeepPit(t.x)).map((t) => new Trap(t));
       this.pickups = stage.pickups.map((p) => new Pickup(p));
       this.captives = (stage.captives || []).filter((c) => !inDeepPit(c.x)).map((c) => new Captive(c));
@@ -1099,16 +1099,17 @@ window.RelayGame = window.RelayGame || {};
     }
 
     drawHUD(ctx, stage, W) {
-      // Top-left: Vertical Segmented Player HP Bar
-      this.drawVerticalBar(ctx, 18, 18, 18, 92, this.player.hp / G.CONST.MAX_HP, "#facc15", "#ef4444", "♥");
+      const hudLeft = 76;
+      // Top-left: Vertical Segmented Player HP Bar (offset clear of mobile runner badge)
+      this.drawVerticalBar(ctx, hudLeft, 18, 18, 92, this.player.hp / G.CONST.MAX_HP, "#facc15", "#ef4444", "♥");
 
       // Boss Vertical HP Bar right next to it during Boss fights
       if (this.boss && this.boss.active) {
-        this.drawVerticalBar(ctx, 44, 18, 18, 92, this.boss.hp / this.boss.maxHp, "#ec4899", "#991b1b", "王");
+        this.drawVerticalBar(ctx, hudLeft + 26, 18, 18, 92, this.boss.hp / this.boss.maxHp, "#ec4899", "#991b1b", "王");
       }
 
       // Super Charge Bar
-      const barX = this.boss && this.boss.active ? 74 : 48;
+      const barX = this.boss && this.boss.active ? hudLeft + 56 : hudLeft + 30;
       ctx.save();
       ctx.fillStyle = "#0f172a";
       ctx.strokeStyle = "#eab308";

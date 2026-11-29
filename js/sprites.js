@@ -49,7 +49,7 @@ window.RelayGame = window.RelayGame || {};
           if (onDone) onDone();
         }
       };
-      img.src = src + (src.includes("?") ? "&" : "?") + "v=20261129c";
+      img.src = src + (src.includes("?") ? "&" : "?") + "v=20261129d";
     });
   };
 

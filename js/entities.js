@@ -735,6 +735,7 @@ window.RelayGame = window.RelayGame || {};
       if (Math.abs(dist) > 850) return;
 
       const diff = game.getDiff ? game.getDiff() : G.DIFFICULTY.normal;
+      const prevX = this.x;
       if (this.type === "rhino") {
         this.facing = dist < 0 ? -1 : 1;
         const speed = (Math.abs(dist) < 340 ? 185 : 85) * diff.enemySpeedMult;
@@ -765,6 +766,16 @@ window.RelayGame = window.RelayGame || {};
               })
             );
           }
+        }
+      }
+
+      // Prevent ground enemies from walking onto Hard-mode giant water pits
+      const pits = game.deepPits || [];
+      for (let pi = 0; pi < pits.length; pi++) {
+        const pit = pits[pi];
+        if (this.x > pit.x - 16 && this.x < pit.x + pit.w + 16) {
+          this.x = prevX;
+          break;
         }
       }
 
