@@ -88,7 +88,7 @@ window.RelayGame = window.RelayGame || {};
     bg_mid_school: "assets/bg_mid_school.png",
     bg_stadium_morning: "assets/bg_stadium_morning.png",
     bg_mid_count: "assets/bg_mid_count.png",
-    ground_track: "assets/ground_violet_track.png",
+    ground_track: "assets/ground_violet_track_sprite.png",
     bg_morning: "assets/bg_school_morning.png",
     bg_sunset: "assets/bg_school_sunset.png",
     runner_1: "assets/runner_1.png",

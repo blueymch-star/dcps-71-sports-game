@@ -328,8 +328,8 @@ window.RelayGame = window.RelayGame || {};
       deepPits.forEach((pit) => {
         const sx = pit.x - camX;
         if (sx + pit.w < -40 || sx > W + 40) return;
-        const cutTop = pitReady ? gY - 8 : gY - 34;
-        const waterTop = gY - 2;
+        const cutTop = gY - 34;
+        const waterTop = gY - 12;
         ctx.save();
         if (pitReady) {
           ctx.drawImage(pitImg, sx - 24, cutTop, pit.w + 48, H - cutTop);
