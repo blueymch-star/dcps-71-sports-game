@@ -161,6 +161,7 @@ window.RelayGame = window.RelayGame || {};
     }
 
     enterStageDialogue(stageIdx, resetPlayer) {
+      if (typeof G.resetInputs === "function") G.resetInputs();
       this.currentStageIdx = stageIdx;
       this.dialogueLines = G.DIALOGUES[stageIdx] || [];
       this.dialogueIndex = 0;
@@ -202,6 +203,8 @@ window.RelayGame = window.RelayGame || {};
     }
 
     spawnBoss() {
+      if (typeof G.resetInputs === "function") G.resetInputs();
+      this.player.vx = 0;
       const stage = G.STAGES[this.currentStageIdx];
       const minX = stage.length - G.CONST.W + 140;
       const maxX = stage.length + 140;
@@ -226,6 +229,8 @@ window.RelayGame = window.RelayGame || {};
     }
 
     beginBossDialogue(stage) {
+      if (typeof G.resetInputs === "function") G.resetInputs();
+      this.player.vx = 0;
       this.dialogueLines = [
         {
           speaker: stage.bossName,
@@ -244,6 +249,8 @@ window.RelayGame = window.RelayGame || {};
     }
 
     enterBatonQTE() {
+      if (typeof G.resetInputs === "function") G.resetInputs();
+      this.player.vx = 0;
       if (this.currentStageIdx >= G.STAGES.length - 1) {
         // Leg 4 finished -> Victory!
         this.state = "VICTORY";

@@ -120,10 +120,27 @@ window.RelayGame = window.RelayGame || {};
     joyKnob.style.transform = "translate(-50%, -50%)";
   }
 
+  G.resetInputs = function () {
+    resetJoystick();
+    Object.keys(keys).forEach((k) => {
+      keys[k] = false;
+    });
+    ["jump", "shoot", "dash", "super"].forEach((act) => {
+      virtualBtns[act] = false;
+      tapBtns[act] = false;
+      prevBtns[act] = false;
+    });
+    prevNav = { left: false, right: false, up: false, down: false };
+    document.querySelectorAll(".arc-btn").forEach((b) => b.classList.remove("pressed"));
+  };
+
   function startFloatingJoystick(e, allowRelocate) {
     e.preventDefault();
     G.Audio.unlock();
-    if (joyState.active) return;
+    if (joyState.active) {
+      if (joyState.pointerId === e.pointerId) return;
+      resetJoystick();
+    }
     const rect = joyZone.getBoundingClientRect();
     const homeX = rect.left + rect.width * 0.5;
     const homeY = rect.top + rect.height * 0.5;
@@ -170,6 +187,20 @@ window.RelayGame = window.RelayGame || {};
     if (e.pointerId === joyState.pointerId) resetJoystick();
   });
   joyZone.addEventListener("pointercancel", resetJoystick);
+  joyZone.addEventListener("lostpointercapture", resetJoystick);
+  if (joyWrapper) {
+    joyWrapper.addEventListener("lostpointercapture", resetJoystick);
+  }
+  window.addEventListener("pointerup", (e) => {
+    if (joyState.active && e.pointerId === joyState.pointerId) resetJoystick();
+  });
+  window.addEventListener("pointercancel", (e) => {
+    if (joyState.active && e.pointerId === joyState.pointerId) resetJoystick();
+  });
+  window.addEventListener("blur", () => G.resetInputs());
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) G.resetInputs();
+  });
 
   // iOS Safari double-tap & pinch-zoom prevention + portrait orientation prompt
   (function () {
@@ -314,6 +345,7 @@ window.RelayGame = window.RelayGame || {};
     const willOpen = typeof forceOpen === "boolean" ? forceOpen : menuModal.classList.contains("hidden");
     menuModal.classList.toggle("hidden", !willOpen);
     game.paused = willOpen;
+    if (willOpen) G.resetInputs();
   }
 
   btnMenu.addEventListener("click", () => {
@@ -354,11 +386,13 @@ window.RelayGame = window.RelayGame || {};
         bossMovieVideo.load();
       } catch (_) {}
     }
+    G.resetInputs();
     if (!silent && typeof cb === "function") cb();
   }
 
   G.stopBossMovie = stopBossMovie;
   G.playBossMovie = function (src, onDone) {
+    G.resetInputs();
     if (!bossMovieOverlay || !bossMovieVideo) {
       if (typeof onDone === "function") onDone();
       return;
