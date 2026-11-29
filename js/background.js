@@ -373,11 +373,11 @@ window.RelayGame = window.RelayGame || {};
       deepPits.forEach((pit) => {
         const sx = pit.x - camX;
         if (sx + pit.w < -40 || sx > W + 40) return;
-        const cutTop = gY - 34;
-        const waterTop = gY - 10;
+        const cutTop = pitReady ? gY - 8 : gY - 34;
+        const waterTop = gY - 2;
         ctx.save();
         if (pitReady) {
-          ctx.drawImage(pitImg, sx - 18, cutTop, pit.w + 36, H - cutTop);
+          ctx.drawImage(pitImg, sx - 24, cutTop, pit.w + 48, H - cutTop);
           // Subtle animated foam sparkle overlay so water feels alive
           ctx.fillStyle = "rgba(224, 242, 254, 0.72)";
           for (let wx = sx + 14; wx < sx + pit.w - 18; wx += 26) {
