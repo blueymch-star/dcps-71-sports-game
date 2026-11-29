@@ -179,6 +179,8 @@ window.RelayGame = window.RelayGame || {};
       const firstGroupIdx = Math.floor((worldCrowdScroll - crowdStep) / crowdStep);
       const lastGroupIdx = Math.ceil((worldCrowdScroll + W + crowdStep) / crowdStep);
       const crowdBaseY = gY - 22;
+      const fleeTime = (extra && extra.crowdFlee) || 0;
+      const isFleeing = fleeTime > 0;
 
       for (let gi = firstGroupIdx; gi <= lastGroupIdx; gi++) {
         const cx = gi * crowdStep - worldCrowdScroll;
@@ -215,13 +217,17 @@ window.RelayGame = window.RelayGame || {};
           const slots = isStartOrCurve ? 4 : 3;
           for (let m = 0; m < slots; m++) {
             const seed = absGi * 7 + m * 3;
-            const px = cx + (isStartOrCurve ? -12 + m * 48 : 8 + m * 56);
+            const basePx = cx + (isStartOrCurve ? -12 + m * 48 : 8 + m * 56);
+            const fleeSpeed = 270 + (seed % 5) * 32;
+            const px = isFleeing ? basePx - fleeTime * fleeSpeed : basePx;
+            if (px < -80 || px > W + 80) continue;
+
             // Decide which sheet: always include b1 characters so panic mode shows dramatic row-1 reactions everywhere!
             let sheetImg = b1Img;
             let col = seed % 5;
             let row = 0;
-            if (mood === "panic") {
-              // In panic mode, lean heavily on b1 row 1 (shocked/head-clutching) or shake b2/b3
+            if (mood === "panic" || isFleeing) {
+              // In panic / Boss-flee mode, lean heavily on b1 row 1 (shocked/head-clutching) or shake/flee b2/b3
               if (m % 2 === 0 || !b2Img || !b3Img) {
                 sheetImg = b1Img;
                 col = seed % 5;
@@ -253,25 +259,34 @@ window.RelayGame = window.RelayGame || {};
             const drawH = sheetImg === b3Img ? 82 : 76;
             const drawW = Math.round(drawH * (cellW / cellH));
 
-            // 2-frame rhythmic Squash & Stretch + jump/shake
-            const beatRate = mood === "cheer" ? 8.5 : mood === "panic" ? 16.0 : 4.2;
+            // 2-frame rhythmic Squash & Stretch + jump/shake/flee sprint
+            const beatRate = isFleeing ? 18.0 : mood === "cheer" ? 8.5 : mood === "panic" ? 16.0 : 4.2;
             const beatFrame = Math.floor(time * beatRate + seed * 0.35) % 2;
-            const jump = mood === "cheer"
-              ? Math.abs(Math.sin(time * 10 + seed)) * 8
+            const jump = isFleeing
+              ? Math.abs(Math.sin(time * 24 + seed)) * 8
+              : mood === "cheer"
+                ? Math.abs(Math.sin(time * 10 + seed)) * 8
+                : mood === "panic"
+                  ? Math.abs(Math.sin(time * 22 + seed)) * 5
+                  : (beatFrame ? 2 : 0);
+            const shakeX = isFleeing
+              ? 0
               : mood === "panic"
-                ? Math.abs(Math.sin(time * 22 + seed)) * 5
-                : (beatFrame ? 2 : 0);
-            const shakeX = mood === "panic" ? Math.sin(time * 38 + seed * 1.7) * 2.5 : 0;
-            const sxScale = mood === "panic"
+                ? Math.sin(time * 38 + seed * 1.7) * 2.5
+                : 0;
+            const sxScale = (mood === "panic" || isFleeing)
               ? (beatFrame ? 1.04 : 0.96)
               : (beatFrame ? 0.97 : 1.03);
-            const syScale = mood === "panic"
+            const syScale = (mood === "panic" || isFleeing)
               ? (beatFrame ? 0.95 : 1.05)
               : (beatFrame ? 1.035 : 0.975);
-            const flipX = mood === "normal" && (seed % 4 === 3) ? -1 : 1;
+            const flipX = isFleeing
+              ? -1
+              : (mood === "normal" && (seed % 4 === 3) ? -1 : 1);
 
             ctx.save();
             ctx.translate(px + shakeX, crowdBaseY - jump);
+            if (isFleeing) ctx.rotate(-0.14);
             ctx.scale(flipX * sxScale, syScale);
             ctx.drawImage(
               sheetImg,
@@ -284,9 +299,11 @@ window.RelayGame = window.RelayGame || {};
           // Fallback procedural spectators if sprite sheets haven't finished loading
           const shirtColors = ["#f43f5e", "#38bdf8", "#facc15", "#22c55e"];
           for (let m = 0; m < 3; m++) {
-            const px = cx + 18 + m * 16;
-            const jump = mood === "cheer" ? Math.abs(Math.sin(time * 12 + gi + m)) * 10 : mood === "panic" ? Math.abs(Math.sin(time * 20 + m)) * 5 : Math.abs(Math.sin(time * 4 + gi + m)) * 3;
-            const shakeX = mood === "panic" ? Math.sin(time * 32 + m * 2) * 3 : 0;
+            const basePx = cx + 18 + m * 16;
+            const px = isFleeing ? basePx - fleeTime * 290 : basePx;
+            if (px < -40 || px > W + 40) continue;
+            const jump = mood === "cheer" ? Math.abs(Math.sin(time * 12 + gi + m)) * 10 : (mood === "panic" || isFleeing) ? Math.abs(Math.sin(time * 20 + m)) * 5 : Math.abs(Math.sin(time * 4 + gi + m)) * 3;
+            const shakeX = mood === "panic" && !isFleeing ? Math.sin(time * 32 + m * 2) * 3 : 0;
             ctx.save();
             ctx.translate(px + shakeX, gY - 32 - jump);
             ctx.fillStyle = shirtColors[(absGi + m) % shirtColors.length];
@@ -323,11 +340,14 @@ window.RelayGame = window.RelayGame || {};
           ctx.restore();
         }
 
-        // Battle-reactive comic speech bubble
-        if (mood !== "normal" && absGi % 2 === 1) {
+        // Battle-reactive comic speech bubble (hide once crowd has fled off-screen)
+        const bubbleX = isFleeing ? cx + 46 - fleeTime * 290 : cx + 46;
+        if (mood !== "normal" && absGi % 2 === 1 && bubbleX > -60 && bubbleX < W + 60) {
           const cheerLines = ["加油！衝啊！", "大庄必勝！", "跑快一點！"];
-          const panicLines = ["哇啊啊！！", "怪獸來了！", "好強的光束！"];
-          const line = mood === "panic"
+          const panicLines = isFleeing
+            ? ["快逃啊！！", "Boss來了！！", "救命啊！！"]
+            : ["哇啊啊！！", "怪獸來了！", "好強的光束！"];
+          const line = (mood === "panic" || isFleeing)
             ? panicLines[absGi % panicLines.length]
             : cheerLines[absGi % cheerLines.length];
           ctx.save();
@@ -336,9 +356,9 @@ window.RelayGame = window.RelayGame || {};
           ctx.strokeStyle = "#0f172a";
           ctx.lineWidth = 3;
           const by = gY - 108 - Math.sin(time * 7 + gi) * 3;
-          ctx.strokeText(line, cx + 46, by);
-          ctx.fillStyle = mood === "panic" ? "#fca5a5" : "#fef08a";
-          ctx.fillText(line, cx + 46, by);
+          ctx.strokeText(line, bubbleX, by);
+          ctx.fillStyle = (mood === "panic" || isFleeing) ? "#fca5a5" : "#fef08a";
+          ctx.fillText(line, bubbleX, by);
           ctx.restore();
         }
       }

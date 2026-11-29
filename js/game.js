@@ -51,6 +51,7 @@ window.RelayGame = window.RelayGame || {};
       this.bossWarningTimer = 0;
       this.crowdMood = "normal";
       this.crowdMoodTimer = 0;
+      this.crowdFleeTimer = 0;
 
       this.dialogueLines = [];
       this.dialogueIndex = 0;
@@ -201,6 +202,7 @@ window.RelayGame = window.RelayGame || {};
       this.flashBlindTimer = 0;
       this.crowdMood = "normal";
       this.crowdMoodTimer = 0;
+      this.crowdFleeTimer = 0;
       this.projectiles = [];
       this.particles = [];
       this.bubbles = [];
@@ -382,6 +384,11 @@ window.RelayGame = window.RelayGame || {};
       if (this.crowdMoodTimer > 0) {
         this.crowdMoodTimer -= dt;
         if (this.crowdMoodTimer <= 0) this.crowdMood = "normal";
+      }
+      if (this.bossLock) {
+        this.crowdFleeTimer += dt;
+      } else if (this.crowdFleeTimer > 0) {
+        this.crowdFleeTimer = Math.max(0, this.crowdFleeTimer - dt * 2.5);
       }
 
       if (this.state === "BOSS_INTRO") {
@@ -709,7 +716,8 @@ window.RelayGame = window.RelayGame || {};
       // World Scene
       G.Background.draw(ctx, stage, this.camX, this.time, this.bossLock, this.crowdMood, {
         movingPlatforms: this.movingPlatforms,
-        deepPits: this.deepPits
+        deepPits: this.deepPits,
+        crowdFlee: this.crowdFleeTimer
       });
       this.traps.forEach((tr) => tr.draw(ctx, this.camX, this.time));
       G.Sprites.drawExchangeZone(
