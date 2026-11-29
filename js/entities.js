@@ -559,6 +559,8 @@ window.RelayGame = window.RelayGame || {};
       this.superTimer = 2.8;
       this.invulnTimer = Math.max(this.invulnTimer, 3.2);
       game.screenShake = 0.48;
+      game.crowdMood = "panic";
+      game.crowdMoodTimer = 3.2;
 
       // Runner-specific visual projectile spectacle across the screen
       if (G.VFX) {

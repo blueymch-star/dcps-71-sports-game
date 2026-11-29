@@ -165,75 +165,180 @@ window.RelayGame = window.RelayGame || {};
       ctx.restore();
 
       // Midground Dynamic Cheer Squad & Carnival Tents reacting to battle (parallax 0.68)
-      const crowdStep = 220;
-      const crowdOff = -(((camX * 0.68) % crowdStep + crowdStep) % crowdStep);
-      const shirtColors = ["#f43f5e", "#38bdf8", "#facc15", "#22c55e"];
-      for (let cx = crowdOff - crowdStep, ci = 0; cx < W + crowdStep; cx += crowdStep, ci++) {
-        // Mini cheering group on grass edge behind purple track
-        const baseY = gY - 32;
-        if (ci % 2 === 0) {
-          // Bouncing carnival tent canopy silhouette accent
-          const tentBounce = mood === "cheer" ? Math.abs(Math.sin(time * 9 + ci)) * 4 : mood === "panic" ? Math.sin(time * 26 + ci) * 2 : 0;
+      const b1Img = G.Assets.images.crowd_b1;
+      const b2Img = G.Assets.images.crowd_b2;
+      const b3Img = G.Assets.images.crowd_b3;
+      const b4Img = G.Assets.images.crowd_b4;
+      const crowdReady =
+        (b1Img && b1Img.complete && b1Img.naturalWidth > 0) ||
+        (b2Img && b2Img.complete && b2Img.naturalWidth > 0) ||
+        (b3Img && b3Img.complete && b3Img.naturalWidth > 0);
+
+      const crowdStep = 230;
+      const worldCrowdScroll = camX * 0.68;
+      const firstGroupIdx = Math.floor((worldCrowdScroll - crowdStep) / crowdStep);
+      const lastGroupIdx = Math.ceil((worldCrowdScroll + W + crowdStep) / crowdStep);
+      const crowdBaseY = gY - 22;
+
+      for (let gi = firstGroupIdx; gi <= lastGroupIdx; gi++) {
+        const cx = gi * crowdStep - worldCrowdScroll;
+        const absGi = Math.abs(gi);
+        const zoneProgress = Math.max(0, Math.min(1, (gi * crowdStep) / Math.max(1, stage.length * 0.68)));
+        const isStartOrCurve = zoneProgress < 0.36 || absGi % 5 === 1;
+
+        // Carnival tent canopy in fair/podium sections
+        if (!isStartOrCurve && absGi % 2 === 0) {
+          const tentBounce = mood === "cheer"
+            ? Math.abs(Math.sin(time * 9 + gi)) * 4
+            : mood === "panic"
+              ? Math.sin(time * 28 + gi) * 2
+              : 0;
           ctx.save();
-          ctx.translate(cx - 28, baseY - tentBounce);
-          ctx.fillStyle = ci % 4 === 0 ? "#ef4444" : "#3b82f6";
+          ctx.translate(cx - 26, gY - 32 - tentBounce);
+          ctx.fillStyle = absGi % 4 === 0 ? "#ef4444" : "#3b82f6";
           ctx.beginPath();
-          ctx.moveTo(-22, -26);
-          ctx.lineTo(0, -42);
-          ctx.lineTo(22, -26);
+          ctx.moveTo(-24, -28);
+          ctx.lineTo(0, -45);
+          ctx.lineTo(24, -28);
           ctx.closePath();
           ctx.fill();
           ctx.fillStyle = "#ffffff";
-          ctx.fillRect(-16, -26, 32, 4);
+          ctx.fillRect(-18, -28, 36, 4);
           ctx.fillStyle = "#cbd5e1";
-          ctx.fillRect(-16, -22, 3, 22);
-          ctx.fillRect(13, -22, 3, 22);
+          ctx.fillRect(-18, -24, 3, 24);
+          ctx.fillRect(15, -24, 3, 24);
           ctx.restore();
         }
-        // 3 spectators cheering or panicking
-        for (let m = 0; m < 3; m++) {
-          const px = cx + 18 + m * 16;
-          const jump = mood === "cheer"
-            ? Math.abs(Math.sin(time * 12 + ci + m)) * 10
-            : mood === "panic"
-              ? Math.abs(Math.sin(time * 20 + m)) * 5
-              : Math.abs(Math.sin(time * 4 + ci + m)) * 3;
-          const shakeX = mood === "panic" ? Math.sin(time * 32 + m * 2) * 3 : 0;
-          ctx.save();
-          ctx.translate(px + shakeX, baseY - jump);
-          // Body
-          ctx.fillStyle = shirtColors[(ci + m) % shirtColors.length];
-          ctx.fillRect(-5, -16, 10, 12);
-          // Head
-          ctx.fillStyle = "#fed7aa";
-          ctx.fillRect(-4, -24, 8, 8);
-          ctx.fillStyle = "#1e293b";
-          ctx.fillRect(-4, -26, 8, 3);
-          // Arms
-          ctx.fillStyle = "#fed7aa";
-          if (mood === "panic") {
-            // Hands on head!
-            ctx.fillRect(-7, -25, 3, 8);
-            ctx.fillRect(4, -25, 3, 8);
-          } else if (mood === "cheer") {
-            // Pom-poms raised!
-            ctx.fillRect(-7, -26, 3, 9);
-            ctx.fillRect(4, -26, 3, 9);
-            ctx.fillStyle = "#fde047";
-            ctx.fillRect(-9, -29, 5, 5);
-            ctx.fillRect(4, -29, 5, 5);
-          } else {
-            ctx.fillRect(-7, -17, 2, 7);
-            ctx.fillRect(5, -17, 2, 7);
+
+        if (crowdReady) {
+          // 4 spectators per group: mix zone-specific b2 (students) or b3 (parents/grandparents/coach) with b1 (reacting crowd)
+          const slots = isStartOrCurve ? 4 : 3;
+          for (let m = 0; m < slots; m++) {
+            const seed = absGi * 7 + m * 3;
+            const px = cx + (isStartOrCurve ? -12 + m * 48 : 8 + m * 56);
+            // Decide which sheet: always include b1 characters so panic mode shows dramatic row-1 reactions everywhere!
+            let sheetImg = b1Img;
+            let col = seed % 5;
+            let row = 0;
+            if (mood === "panic") {
+              // In panic mode, lean heavily on b1 row 1 (shocked/head-clutching) or shake b2/b3
+              if (m % 2 === 0 || !b2Img || !b3Img) {
+                sheetImg = b1Img;
+                col = seed % 5;
+                row = 1;
+              } else {
+                sheetImg = isStartOrCurve ? b2Img : b3Img;
+                col = isStartOrCurve ? (seed % 6) : (seed % 5);
+                row = 0;
+              }
+            } else {
+              if (m % 3 === 0 && b1Img && b1Img.complete && b1Img.naturalWidth > 0) {
+                sheetImg = b1Img;
+                col = seed % 5;
+                row = 0;
+              } else if (isStartOrCurve && b2Img && b2Img.complete && b2Img.naturalWidth > 0) {
+                sheetImg = b2Img;
+                col = seed % 6;
+                row = 0;
+              } else if (b3Img && b3Img.complete && b3Img.naturalWidth > 0) {
+                sheetImg = b3Img;
+                col = seed % 5;
+                row = 0;
+              }
+            }
+
+            if (!sheetImg || !sheetImg.complete || sheetImg.naturalWidth <= 0) continue;
+            const cellW = 160;
+            const cellH = 180;
+            const drawH = sheetImg === b3Img ? 82 : 76;
+            const drawW = Math.round(drawH * (cellW / cellH));
+
+            // 2-frame rhythmic Squash & Stretch + jump/shake
+            const beatRate = mood === "cheer" ? 8.5 : mood === "panic" ? 16.0 : 4.2;
+            const beatFrame = Math.floor(time * beatRate + seed * 0.35) % 2;
+            const jump = mood === "cheer"
+              ? Math.abs(Math.sin(time * 10 + seed)) * 8
+              : mood === "panic"
+                ? Math.abs(Math.sin(time * 22 + seed)) * 5
+                : (beatFrame ? 2 : 0);
+            const shakeX = mood === "panic" ? Math.sin(time * 38 + seed * 1.7) * 2.5 : 0;
+            const sxScale = mood === "panic"
+              ? (beatFrame ? 1.04 : 0.96)
+              : (beatFrame ? 0.97 : 1.03);
+            const syScale = mood === "panic"
+              ? (beatFrame ? 0.95 : 1.05)
+              : (beatFrame ? 1.035 : 0.975);
+            const flipX = mood === "normal" && (seed % 4 === 3) ? -1 : 1;
+
+            ctx.save();
+            ctx.translate(px + shakeX, crowdBaseY - jump);
+            ctx.scale(flipX * sxScale, syScale);
+            ctx.drawImage(
+              sheetImg,
+              col * cellW, row * cellH, cellW, cellH,
+              -drawW / 2, -drawH, drawW, drawH
+            );
+            ctx.restore();
           }
+        } else {
+          // Fallback procedural spectators if sprite sheets haven't finished loading
+          const shirtColors = ["#f43f5e", "#38bdf8", "#facc15", "#22c55e"];
+          for (let m = 0; m < 3; m++) {
+            const px = cx + 18 + m * 16;
+            const jump = mood === "cheer" ? Math.abs(Math.sin(time * 12 + gi + m)) * 10 : mood === "panic" ? Math.abs(Math.sin(time * 20 + m)) * 5 : Math.abs(Math.sin(time * 4 + gi + m)) * 3;
+            const shakeX = mood === "panic" ? Math.sin(time * 32 + m * 2) * 3 : 0;
+            ctx.save();
+            ctx.translate(px + shakeX, gY - 32 - jump);
+            ctx.fillStyle = shirtColors[(absGi + m) % shirtColors.length];
+            ctx.fillRect(-5, -16, 10, 12);
+            ctx.fillStyle = "#fed7aa";
+            ctx.fillRect(-4, -24, 8, 8);
+            ctx.restore();
+          }
+        }
+
+        // Foreground Props Layer (b4): placed IN FRONT of spectators & on the back edge of the purple track
+        if (b4Img && b4Img.complete && b4Img.naturalWidth > 0) {
+          const propCellW = 200;
+          const propCellH = 200;
+          const propBaseY = gY - 20;
+          // Alternating props: 0 = barriers, 1 = taiko drum, 2 = red flame flag, 3 = blue star flag
+          const propPattern = isStartOrCurve ? [0, 2, 3] : [1, 0, 2];
+          const propCol = propPattern[absGi % propPattern.length];
+          const propH = propCol === 0 ? 52 : propCol === 1 ? 64 : 86;
+          const propW = propH;
+          const propX = cx + (propCol === 0 ? 56 : 118);
+          const propShake = mood === "panic" ? Math.sin(time * 30 + gi) * 1.8 : 0;
+          const propBounce = mood === "cheer" && propCol === 1 ? Math.abs(Math.sin(time * 10 + gi)) * 3 : 0;
+          const propSway = (propCol >= 2) ? Math.sin(time * (mood === "cheer" ? 7 : 3.2) + gi) * 0.04 : 0;
+
+          ctx.save();
+          ctx.translate(propX + propShake, propBaseY - propBounce);
+          if (propSway) ctx.rotate(propSway);
+          ctx.drawImage(
+            b4Img,
+            propCol * propCellW, 0, propCellW, propCellH,
+            -propW / 2, -propH, propW, propH
+          );
           ctx.restore();
         }
-        if (mood !== "normal" && ci % 2 === 1) {
+
+        // Battle-reactive comic speech bubble
+        if (mood !== "normal" && absGi % 2 === 1) {
+          const cheerLines = ["加油！衝啊！", "大庄必勝！", "跑快一點！"];
+          const panicLines = ["哇啊啊！！", "怪獸來了！", "好強的光束！"];
+          const line = mood === "panic"
+            ? panicLines[absGi % panicLines.length]
+            : cheerLines[absGi % cheerLines.length];
           ctx.save();
-          ctx.font = "bold 11px 'Cubic11', 'Noto Sans TC', sans-serif";
+          ctx.font = "bold 12px 'Cubic11', 'Noto Sans TC', sans-serif";
           ctx.textAlign = "center";
+          ctx.strokeStyle = "#0f172a";
+          ctx.lineWidth = 3;
+          const by = gY - 108 - Math.sin(time * 7 + gi) * 3;
+          ctx.strokeText(line, cx + 46, by);
           ctx.fillStyle = mood === "panic" ? "#fca5a5" : "#fef08a";
-          ctx.fillText(mood === "panic" ? "哇啊啊！" : "加油！衝啊！", cx + 34, baseY - 40 - Math.sin(time * 6) * 3);
+          ctx.fillText(line, cx + 46, by);
           ctx.restore();
         }
       }
